@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Readings & CSV Import — AquaPredict{% endblock %}
+{% block page_heading %}Water Readings, Common Areas &amp; Audit Trail{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <!-- Manual Flat Reading -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-droplet-half"></i> Enter Daily Flat Reading</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_reading">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Flat</label>
+          <select name="flat_id" class="form-select form-select-sm" required>
+            {% for f in flats %}
+              <option value="{{ f.id }}">{{ f.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Date</label>
+            <input type="date" name="reading_date" class="form-control form-control-sm" value="{{ today }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Litres</label>
+            <input type="number" step="0.1" min="0" name="consumption_litres" class="form-control form-control-sm" placeholder="e.g. 420" required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Notes</label>
+          <input type="text" name="notes" class="form-control form-control-sm" placeholder="Optional meter note">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Save Reading</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Common Area Reading -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-tree"></i> Common-Area Reading</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_common_area">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select form-select-sm" required>
+              <option value="garden">Garden</option>
+              <option value="cleaning">Cleaning</option>
+              <option value="pool">Pool</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Block (Optional)</label>
+            <select name="block_id" class="form-select form-select-sm">
+              <option value="">Building-wide</option>
+              {% for b in blocks %}
+                <option value="{{ b.id }}">Block {{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Date</label>
+            <input type="date" name="reading_date" class="form-control form-control-sm" value="{{ today }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Litres</label>
+            <input type="number" step="0.1" min="0" name="consumption_litres" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Notes</label>
+          <input type="text" name="notes" class="form-control form-control-sm" placeholder="Optional">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Save Common-Area Reading</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV Import -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-file-earmark-spreadsheet"></i> Import Readings from CSV</h3>
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="import_csv">
+        <p class="small text-muted mb-2">
+          CSV columns: <code>flat,date,consumption_litres,notes</code><br>
+          Example: <code>A-101,2026-12-17,410,Morning meter read</code>
+        </p>
+        <div class="mb-3">
+          <input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Upload &amp; Validate CSV</button>
+      </form>
+      <div class="small text-muted mt-2">
+        Negative values and duplicate flat-date entries are automatically rejected.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Flat Readings Table -->
+<div class="aqua-card p-3 mb-4" data-aqua-table data-page-size="10">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 fw-bold text-primary mb-0">Recent Flat Readings (Up to 250 latest)</h3>
+    <input type="search" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Search flat or date..." data-table-search>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-2">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Flat</th>
+          <th>Litres</th>
+          <th>Source</th>
+          <th>Fault Excluded</th>
+          <th>Edit &amp; Audit</th>
+          <th>Delete</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in flat_readings %}
+        <tr>
+          <td>{{ r.reading_date }}</td>
+          <td class="fw-semibold">{{ r.flat.label }}</td>
+          <td>{{ "{:,.1f}".format(r.consumption_litres) }} L</td>
+          <td>
+            {% if r.is_sample %}
+              <span class="badge badge-sample">Sample</span>
+            {% else %}
+              <span class="badge badge-measured">Measured</span>
+            {% endif %}
+          </td>
+          <td>{{ 'Yes (Excluded)' if r.is_fault_excluded else 'No' }}</td>
+          <td>
+            <form method="post" class="d-flex align-items-center gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="edit_reading">
+              <input type="hidden" name="reading_id" value="{{ r.id }}">
+              <input type="number" step="0.1" min="0" name="consumption_litres" value="{{ r.consumption_litres }}" class="form-control form-control-sm" style="width: 90px;" required>
+              <input type="text" name="reason" placeholder="Reason" class="form-control form-control-sm" style="width: 110px;">
+              <label class="small text-nowrap" title="Exclude from ML training">
+                <input type="checkbox" name="is_fault_excluded" {{ 'checked' if r.is_fault_excluded else '' }}> Fault
+              </label>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+            </form>
+          </td>
+          <td>
+            <form method="post" onsubmit="return confirm('Delete this reading? This will be logged.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="delete_reading">
+              <input type="hidden" name="reading_id" value="{{ r.id }}">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No readings recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+</div>
+
+<!-- Common Area & Audit Log -->
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="aqua-card p-3 h-100" data-aqua-table data-page-size="8">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold text-primary mb-0">Common-Area Readings</h3>
+        <input type="search" class="form-control form-control-sm" style="max-width: 160px;" placeholder="Search..." data-table-search>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead><tr><th>Date</th><th>Category</th><th>Litres</th><th>Tag</th><th></th></tr></thead>
+          <tbody>
+            {% for c in common_readings %}
+            <tr>
+              <td>{{ c.reading_date }}</td>
+              <td class="text-capitalize">{{ c.category }}</td>
+              <td>{{ "{:,.1f}".format(c.consumption_litres) }} L</td>
+              <td>
+                {% if c.is_sample %}<span class="badge badge-sample">Sample</span>{% else %}<span class="badge badge-measured">Measured</span>{% endif %}
+              </td>
+              <td>
+                <form method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="delete_common_area">
+                  <input type="hidden" name="ca_id" value="{{ c.id }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Del</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No common-area readings yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="aqua-card p-3 h-100" data-aqua-table data-page-size="8">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold text-primary mb-0"><i class="bi bi-clock-history"></i> Reading Change &amp; Deletion Audit Log</h3>
+        <input type="search" class="form-control form-control-sm" style="max-width: 180px;" placeholder="Search log..." data-table-search>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead>
+            <tr><th>When (UTC)</th><th>User</th><th>Action</th><th>Target</th><th>Date</th><th>Old &rarr; New</th><th>Reason</th></tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+            <tr>
+              <td class="small">{{ log.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="fw-semibold">{{ log.changed_by_username }}</td>
+              <td><span class="badge bg-{{ 'danger' if log.action == 'delete' else ('warning text-dark' if log.action == 'update' else 'success') }}">{{ log.action }}</span></td>
+              <td>{{ log.target_label }}</td>
+              <td>{{ log.reading_date }}</td>
+              <td>{{ log.old_value if log.old_value is not none else '-' }} &rarr; {{ log.new_value if log.new_value is not none else '-' }}</td>
+              <td class="small text-muted">{{ log.reason or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-muted text-center py-3">No audit entries yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

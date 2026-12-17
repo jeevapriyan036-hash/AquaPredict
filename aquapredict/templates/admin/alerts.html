@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Unusual Usage Alerts — AquaPredict{% endblock %}
+{% block page_heading %}Unusual Usage Alerts &amp; Threshold Configuration{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-sliders"></i> Configurable Alert Thresholds</h3>
+      <p class="small text-muted mb-3">
+        An alert is raised only when <strong>both</strong> conditions hold using a prediction made strictly from prior data:
+        (a) Actual exceeds predicted by more than <strong>{{ settings.pct_threshold }}%</strong>, AND
+        (b) Excess is more than <strong>{{ settings.litres_threshold }} L</strong>.
+      </p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_thresholds">
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Percentage Threshold (%)</label>
+            <input type="number" step="0.1" min="0" name="pct_threshold" value="{{ settings.pct_threshold }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Minimum Excess (Litres)</label>
+            <input type="number" step="1" min="0" name="litres_threshold" value="{{ settings.litres_threshold }}" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Thresholds</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-info-circle"></i> Inspection Guidance</h3>
+      <p class="small mb-2">
+        AquaPredict flags unusual consumption spikes as a <strong>possible issue that needs inspection</strong>.
+        Because readings are entered manually or via CSV without IoT sensors, alerts do not confirm leaks automatically.
+      </p>
+      <ul class="small mb-0">
+        <li>Suggested physical checks: <strong>taps, toilet flush valves, and visible pipelines</strong>.</li>
+        <li>Mark confirmed plumbing fault spikes as <strong>Resolved</strong> (with fault exclusion checked) so they are excluded from future Linear Regression training.</li>
+        <li>Mark normal high-activity events (e.g., guests) as <strong>False Alarm</strong> so they stay in training history.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="aqua-card p-3" data-aqua-table data-page-size="10">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <h3 class="h6 fw-bold text-primary mb-0">Alert Queue</h3>
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('admin.alerts', status='all') }}" class="btn btn-outline-primary {{ 'active' if status_filter == 'all' else '' }}">All</a>
+        {% for st in valid_statuses %}
+          <a href="{{ url_for('admin.alerts', status=st) }}" class="btn btn-outline-primary {{ 'active' if status_filter == st else '' }}">{{ st.replace('_', ' ')|title }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <input type="search" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Search alerts..." data-table-search>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-2">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Flat</th>
+          <th>Actual</th>
+          <th>Predicted (Prior)</th>
+          <th>Excess</th>
+          <th>Status</th>
+          <th>Update / Inspection Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in alerts %}
+        <tr>
+          <td>{{ a.alert_date }}</td>
+          <td class="fw-semibold">
+            {{ a.flat.label }}
+            {% if a.is_sample %}<span class="badge badge-sample">Sample</span>{% endif %}
+          </td>
+          <td>{{ "{:,.1f}".format(a.actual_litres) }} L</td>
+          <td>{{ "{:,.1f}".format(a.predicted_litres) }} L</td>
+          <td class="text-danger fw-semibold">+{{ "{:,.1f}".format(a.excess_litres) }} L (+{{ a.excess_pct }}%)</td>
+          <td>
+            <span class="badge bg-{{ 'danger' if a.status == 'new' else ('warning text-dark' if a.status == 'inspecting' else ('success' if a.status == 'resolved' else 'secondary')) }}">
+              <i class="bi bi-{{ 'exclamation-triangle' if a.status == 'new' else ('search' if a.status == 'inspecting' else 'check2') }}"></i>
+              {{ a.status.replace('_', ' ')|title }}
+            </span>
+          </td>
+          <td>
+            <form method="post" class="d-flex flex-wrap align-items-center gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="update_status">
+              <input type="hidden" name="alert_id" value="{{ a.id }}">
+              <select name="status" class="form-select form-select-sm" style="width: 120px;">
+                {% for st in valid_statuses %}
+                  <option value="{{ st }}" {{ 'selected' if a.status == st else '' }}>{{ st.replace('_', ' ')|title }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" name="resolution_notes" value="{{ a.resolution_notes or '' }}" placeholder="Inspection notes" class="form-control form-control-sm" style="width: 160px;">
+              <label class="small text-nowrap" title="Exclude reading from ML training when resolved">
+                <input type="checkbox" name="exclude_from_training" checked> Fault excl.
+              </label>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+            </form>
+            <div class="small text-muted mt-1">{{ a.message }}</div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No alerts matching this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+</div>
+{% endblock %}

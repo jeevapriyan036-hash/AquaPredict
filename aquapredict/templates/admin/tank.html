@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Water Tank Planning — AquaPredict{% endblock %}
+{% block page_heading %}Water Tank Level, Inflow &amp; Tanker Delivery Planning{% endblock %}
+
+{% block content %}
+<!-- Tank KPI Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Current Water Level</div>
+      <div class="metric-value">{{ "{:,.0f}".format(plan.current_level) }} L</div>
+      <div class="metric-sub">
+        Capacity: {{ "{:,.0f}".format(plan.tank.capacity_litres) }} L<br>
+        Updated: {{ plan.last_updated.strftime('%Y-%m-%d %H:%M UTC') if plan.last_updated else 'Never' }}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Estimated Days of Supply</div>
+      <div class="metric-value">{{ plan.estimated_days_of_supply }} days</div>
+      <div class="metric-sub">{{ plan.supply_note }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">{{ plan.horizon_days }}-Day Shortfall</div>
+      <div class="metric-value text-{{ 'danger' if plan.shortfall_litres > 0 else 'success' }}">{{ "{:,.0f}".format(plan.shortfall_litres) }} L</div>
+      <div class="metric-sub">
+        Demand ({{ "{:,.0f}".format(plan.total_forecast_demand) }}) + Reserve ({{ "{:,.0f}".format(plan.tank.min_reserve_litres) }})
+        &minus; Current ({{ "{:,.0f}".format(plan.current_level) }}) &minus; Inflow ({{ "{:,.0f}".format(plan.total_expected_inflow) }})
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Tanker Loads Needed</div>
+      <div class="metric-value">{{ plan.tanker_loads_needed }}</div>
+      <div class="metric-sub">Tanker size: {{ "{:,.0f}".format(plan.tank.tanker_size_litres) }} L (rounded up)</div>
+    </div>
+  </div>
+</div>
+
+{% if plan.scheduling_warning %}
+<div class="alert alert-warning">
+  <i class="bi bi-exclamation-triangle-fill"></i> {{ plan.scheduling_warning }}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <!-- Record Current Tank Level -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-speedometer"></i> Update Current Tank Level</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="record_level">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Current Level (Litres, max {{ "{:,.0f}".format(plan.tank.capacity_litres) }})</label>
+          <input type="number" step="1" min="0" name="level_litres" value="{{ plan.current_level }}" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Notes</label>
+          <input type="text" name="notes" class="form-control form-control-sm" placeholder="Dipstick / gauge check">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Record Level</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Update Expected Inflows -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-arrow-down-circle"></i> Expected Daily Inflows</h3>
+      <form method="post" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_inflow">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Source</label>
+            <select name="source_type" class="form-select form-select-sm">
+              <option value="municipal">Municipal</option>
+              <option value="borewell">Borewell</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Litres / Day</label>
+            <input type="number" step="1" min="0" name="expected_daily_litres" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="mb-2">
+          <input type="text" name="notes" class="form-control form-control-sm" placeholder="Schedule / notes">
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Save Expected Inflow</button>
+      </form>
+      <div class="small">
+        <strong>Active Expected Daily Inflows:</strong>
+        <ul class="mb-0 ps-3">
+          {% for inf in inflows %}
+            <li>{{ inf.source_type|title }}: {{ "{:,.0f}".format(inf.expected_daily_litres) }} L/day</li>
+          {% else %}
+            <li>None configured (0 L/day)</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tank Capacity & Reserve Settings -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-gear"></i> Tank Specifications</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_settings">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Tank Name</label>
+          <input type="text" name="tank_name" value="{{ plan.tank.tank_name }}" class="form-control form-control-sm" required>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Capacity (L)</label>
+            <input type="number" step="1" min="1" name="capacity_litres" value="{{ plan.tank.capacity_litres }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Reserve (L)</label>
+            <input type="number" step="1" min="0" name="min_reserve_litres" value="{{ plan.tank.min_reserve_litres }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Tanker (L)</label>
+            <input type="number" step="1" min="1" name="tanker_size_litres" value="{{ plan.tank.tanker_size_litres }}" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Save Tank Settings</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delivery Schedule Table -->
+<div class="aqua-card p-3 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="h6 fw-bold text-primary mb-0">Tanker Delivery Schedule (Keeps Level Above Reserve Without Overflow)</h3>
+    <div class="btn-group btn-group-sm">
+      <a href="{{ url_for('admin.tank', horizon=7) }}" class="btn btn-outline-primary {{ 'active' if horizon == 7 else '' }}">7-Day Plan</a>
+      <a href="{{ url_for('admin.tank', horizon=30) }}" class="btn btn-outline-primary {{ 'active' if horizon == 30 else '' }}">30-Day Plan</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>Date</th>
+          <th>Start Level (L)</th>
+          <th>Expected Inflow (L)</th>
+          <th>Forecast Demand (L)</th>
+          <th>Scheduled Tanker Delivery</th>
+          <th>Projected End Level (L)</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in plan.schedule %}
+        <tr class="{{ 'table-warning' if row.tanker_loads_delivered > 0 else '' }}">
+          <td>Day {{ row.day_index }}</td>
+          <td>{{ row.plan_date }}</td>
+          <td>{{ "{:,.0f}".format(row.start_level) }}</td>
+          <td>+{{ "{:,.0f}".format(row.expected_inflow) }}</td>
+          <td>-{{ "{:,.0f}".format(row.forecast_demand) }}</td>
+          <td>
+            {% if row.tanker_loads_delivered > 0 %}
+              <span class="badge bg-primary"><i class="bi bi-truck"></i> {{ row.tanker_loads_delivered }} load(s) (+{{ "{:,.0f}".format(row.tanker_litres_delivered) }} L)</span>
+            {% else %}
+              <span class="text-muted">None</span>
+            {% endif %}
+          </td>
+          <td class="fw-semibold">{{ "{:,.0f}".format(row.end_level) }}</td>
+          <td>
+            {% if row.below_reserve %}
+              <span class="badge bg-danger">Below Reserve</span>
+            {% elif row.overflow_risk %}
+              <span class="badge bg-danger">Overflow Risk</span>
+            {% else %}
+              <span class="badge bg-success">Safe</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Tank Level History -->
+<div class="aqua-card p-3">
+  <h3 class="h6 fw-bold text-primary mb-2">Recent Tank Level Updates</h3>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Recorded At (UTC)</th><th>Level (L)</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for lv in level_history %}
+        <tr>
+          <td>{{ lv.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="fw-semibold">{{ "{:,.0f}".format(lv.level_litres) }} L</td>
+          <td>{{ lv.notes or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,182 @@
+:root {
+  --aqua-primary: #0f6cbd;
+  --aqua-primary-dark: #0b4f8a;
+  --aqua-light: #e8f3fc;
+  --aqua-surface: #f7fbff;
+  --aqua-border: #d5e6f7;
+  --aqua-text: #102a43;
+  --aqua-muted: #486581;
+  --sidebar-width: 250px;
+}
+
+body {
+  background-color: var(--aqua-surface);
+  color: var(--aqua-text);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+.aqua-wrapper {
+  display: flex;
+  min-height: 100vh;
+}
+
+.aqua-sidebar {
+  width: var(--sidebar-width);
+  background: linear-gradient(180deg, #0b4f8a 0%, #0f6cbd 65%, #1681d9 100%);
+  color: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.aqua-sidebar::after {
+  content: "";
+  position: absolute;
+  bottom: -40px;
+  left: -20px;
+  right: -20px;
+  height: 110px;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.14) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.aqua-brand {
+  padding: 1.25rem 1.25rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.aqua-brand h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: 0.2px;
+}
+
+.aqua-brand small {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.78rem;
+}
+
+.aqua-nav .nav-link {
+  color: rgba(255, 255, 255, 0.9);
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.5rem;
+  margin: 0.15rem 0.75rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  transition: background-color 0.15s ease;
+}
+
+.aqua-nav .nav-link:hover,
+.aqua-nav .nav-link.active {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.aqua-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aqua-topbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--aqua-border);
+  padding: 0.85rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.aqua-content {
+  padding: 1.5rem;
+  flex: 1;
+}
+
+.aqua-card {
+  background-color: #ffffff;
+  border: 1px solid var(--aqua-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgba(15, 108, 189, 0.05);
+}
+
+.summary-card {
+  border-left: 4px solid var(--aqua-primary);
+  position: relative;
+  overflow: hidden;
+}
+
+.summary-card .metric-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--aqua-muted);
+  font-weight: 600;
+}
+
+.summary-card .metric-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--aqua-primary-dark);
+}
+
+.summary-card .metric-sub {
+  font-size: 0.82rem;
+  color: var(--aqua-muted);
+}
+
+.badge-sample {
+  background-color: #e3f2fd;
+  color: #0b4f8a;
+  border: 1px solid #90caf9;
+  font-weight: 600;
+}
+
+.badge-measured {
+  background-color: #e6f4ea;
+  color: #137333;
+  border: 1px solid #a8dab5;
+  font-weight: 600;
+}
+
+.chart-container {
+  position: relative;
+  height: 290px;
+  width: 100%;
+}
+
+.water-wave-header {
+  background: linear-gradient(120deg, #0b4f8a 0%, #0f6cbd 70%, #2490eb 100%);
+  color: #ffffff;
+  border-radius: 0.75rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.table thead th {
+  background-color: var(--aqua-light);
+  color: var(--aqua-primary-dark);
+  border-bottom: 2px solid var(--aqua-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 991.98px) {
+  .aqua-sidebar {
+    position: fixed;
+    left: -260px;
+    top: 0;
+    bottom: 0;
+    z-index: 1045;
+    transition: left 0.2s ease;
+  }
+
+  .aqua-sidebar.show {
+    left: 0;
+  }
+}

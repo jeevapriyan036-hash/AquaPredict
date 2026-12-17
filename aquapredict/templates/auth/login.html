@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Login — AquaPredict{% endblock %}
+{% block guest_content %}
+<div class="row justify-content-center align-items-center" style="min-height: 75vh;">
+  <div class="col-md-5 col-lg-4">
+    <div class="aqua-card p-4">
+      <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary mb-2" style="width: 56px; height: 56px;">
+          <i class="bi bi-droplet-fill fs-3"></i>
+        </div>
+        <h2 class="h4 fw-bold text-primary mb-1">AquaPredict</h2>
+        <p class="text-muted small mb-0">Smart Apartment Water Consumption &amp; Tank Planning</p>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="username" class="form-label fw-semibold">Username</label>
+          <input type="text" class="form-control" id="username" name="username" required autofocus>
+        </div>
+        <div class="mb-3">
+          <label for="password" class="form-label fw-semibold">Password</label>
+          <input type="password" class="form-control" id="password" name="password" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+          <i class="bi bi-box-arrow-in-right"></i> Sign In
+        </button>
+      </form>
+
+      <hr class="my-4">
+      <div class="small text-muted">
+        <div class="fw-semibold mb-1">Demo Accounts (if sample data seeded):</div>
+        <div>Admin: <code>admin</code> / <code>Admin@123</code></div>
+        <div>Resident (Flat A-101): <code>resident_a101</code> / <code>Resident@123</code></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

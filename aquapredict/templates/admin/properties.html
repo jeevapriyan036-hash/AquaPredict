@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Blocks, Flats & Residents — AquaPredict{% endblock %}
+{% block page_heading %}Blocks, Flats &amp; Residents{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <!-- Add Block -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-building-add"></i> Add Block</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_block">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Block Name</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., C" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <input type="text" name="description" class="form-control form-control-sm" placeholder="Optional description">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Create Block</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Flat -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-house-add"></i> Add Flat</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_flat">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Block</label>
+            <select name="block_id" class="form-select form-select-sm" required>
+              {% for b in blocks %}
+                <option value="{{ b.id }}">Block {{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Flat Number</label>
+            <input type="text" name="flat_number" class="form-control form-control-sm" placeholder="e.g., 106" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Floor</label>
+            <input type="number" name="floor" class="form-control form-control-sm" value="1" min="0">
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Occupants</label>
+            <input type="number" name="occupants" class="form-control form-control-sm" value="2" min="0" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Bedrooms</label>
+            <input type="number" name="bedrooms" class="form-control form-control-sm" value="2" min="0" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Add Flat</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Resident -->
+  <div class="col-lg-4">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-person-plus"></i> Create Resident Account</h3>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_resident">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <input type="text" name="username" class="form-control form-control-sm" placeholder="Username" required>
+          </div>
+          <div class="col-6">
+            <input type="text" name="full_name" class="form-control form-control-sm" placeholder="Full Name" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <input type="email" name="email" class="form-control form-control-sm" placeholder="Email" required>
+          </div>
+          <div class="col-6">
+            <input type="password" name="password" class="form-control form-control-sm" placeholder="Password (min 6)" minlength="6" required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <select name="flat_id" class="form-select form-select-sm" required>
+            {% for f in flats %}
+              <option value="{{ f.id }}">{{ f.label }} ({{ f.occupants }} occ, {{ f.bedrooms }} BHK)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Create Resident</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Flats & Occupancy Table -->
+<div class="aqua-card p-3 mb-4" data-aqua-table data-page-size="10">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 fw-bold text-primary mb-0">Flats &amp; Occupancy</h3>
+    <input type="search" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Filter flats..." data-table-search>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-2">
+      <thead>
+        <tr>
+          <th>Flat</th>
+          <th>Floor</th>
+          <th>Occupants</th>
+          <th>Bedrooms</th>
+          <th>Active</th>
+          <th>Update Occupancy</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in flats %}
+        <tr>
+          <td class="fw-semibold">{{ f.label }}</td>
+          <td>{{ f.floor }}</td>
+          <td>{{ f.occupants }}</td>
+          <td>{{ f.bedrooms }}</td>
+          <td>{{ 'Yes' if f.is_active else 'No' }}</td>
+          <td>
+            <form method="post" class="d-flex align-items-center gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="update_flat">
+              <input type="hidden" name="flat_id" value="{{ f.id }}">
+              <input type="number" name="occupants" value="{{ f.occupants }}" min="0" class="form-control form-control-sm" style="width: 70px;" title="Occupants">
+              <input type="number" name="bedrooms" value="{{ f.bedrooms }}" min="0" class="form-control form-control-sm" style="width: 70px;" title="Bedrooms">
+              <label class="form-check-label small">
+                <input type="checkbox" name="is_active" class="form-check-input" {{ 'checked' if f.is_active else '' }}> Active
+              </label>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+</div>
+
+<!-- Residents List -->
+<div class="aqua-card p-3" data-aqua-table data-page-size="10">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 fw-bold text-primary mb-0">Resident Accounts</h3>
+    <input type="search" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Filter residents..." data-table-search>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-2">
+      <thead>
+        <tr><th>Username</th><th>Full Name</th><th>Email</th><th>Assigned Flat</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for r in residents %}
+        <tr>
+          <td class="fw-semibold">{{ r.username }}</td>
+          <td>{{ r.full_name }}</td>
+          <td>{{ r.email }}</td>
+          <td>{{ r.flat.label if r.flat else 'Unassigned' }}</td>
+          <td><span class="badge bg-{{ 'success' if r.is_active else 'secondary' }}">{{ 'Active' if r.is_active else 'Inactive' }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted text-center py-3">No resident accounts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+</div>
+{% endblock %}

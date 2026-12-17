@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}ML Forecasting — AquaPredict{% endblock %}
+{% block page_heading %}Linear Regression Forecasting &amp; Model Evaluation{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-cpu"></i> Train Linear Regression Model</h3>
+      <p class="small text-muted mb-3">
+        Trains one Scikit-learn Pipeline across all flats using lag-1, lag-7, rolling 7/28-day averages (excluding target day),
+        day of week, cyclic sin/cos day-of-year, occupants, bedrooms, and holiday indicator.
+        Split chronologically: earliest 80% train, latest 20% test (never shuffled). Fault-excluded periods are omitted.
+      </p>
+      <div class="d-flex flex-column gap-2">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="data_mode" value="measured_only">
+          <button type="submit" class="btn btn-primary btn-sm w-100" {{ 'disabled' if measured_days < 10 else '' }}>
+            <i class="bi bi-play-fill"></i> Train on Measured Data Only ({{ measured_days }} day(s) available)
+          </button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="data_mode" value="sample_only">
+          <button type="submit" class="btn btn-outline-primary btn-sm w-100" {{ 'disabled' if sample_days < 10 else '' }}>
+            <i class="bi bi-beaker"></i> Train on Sample Data Only — Demo ({{ sample_days }} day(s) available)
+          </button>
+        </form>
+      </div>
+      <div class="small text-muted mt-2">
+        Sample data is always kept separate from measured data during training.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-bar-chart-line"></i> Latest Model Run vs Baseline (Same Day Last Week)</h3>
+      {% if latest_run %}
+        <div class="mb-2 d-flex flex-wrap gap-2 align-items-center">
+          <span class="badge bg-{{ 'success' if latest_run.beats_baseline else 'warning text-dark' }}">
+            {{ 'Model Beats Baseline' if latest_run.beats_baseline else 'Model Does NOT Beat Baseline' }}
+          </span>
+          <span class="badge {{ 'badge-sample' if latest_run.include_sample else 'badge-measured' }}">
+            {{ 'Sample Data Mode' if latest_run.include_sample else 'Measured Data Mode' }}
+          </span>
+          <small class="text-muted">
+            Train: {{ latest_run.train_start_date }} to {{ latest_run.train_end_date }} ({{ latest_run.train_rows }} rows) |
+            Test: {{ latest_run.test_start_date }} to {{ latest_run.test_end_date }} ({{ latest_run.test_rows }} rows)
+          </small>
+        </div>
+        <p class="small fw-semibold mb-2">{{ latest_run.baseline_comparison_note }}</p>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-2">
+            <thead>
+              <tr>
+                <th>Horizon</th>
+                <th>Model MAE (L)</th>
+                <th>Model RMSE (L)</th>
+                <th>Model R&sup2;</th>
+                <th>Baseline MAE (L)</th>
+                <th>Baseline RMSE (L)</th>
+                <th>Baseline R&sup2;</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="fw-semibold">Next-Day</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_next_day) }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_next_day) }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_next_day) }}</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_baseline_next_day) if latest_run.mae_baseline_next_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_baseline_next_day) if latest_run.rmse_baseline_next_day is not none else '-' }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_baseline_next_day) if latest_run.r2_baseline_next_day is not none else '-' }}</td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">7-Day Recursive</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_7_day) if latest_run.mae_7_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_7_day) if latest_run.rmse_7_day is not none else '-' }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_7_day) if latest_run.r2_7_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_baseline_7_day) if latest_run.mae_baseline_7_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_baseline_7_day) if latest_run.rmse_baseline_7_day is not none else '-' }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_baseline_7_day) if latest_run.r2_baseline_7_day is not none else '-' }}</td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">30-Day Recursive</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_30_day) if latest_run.mae_30_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_30_day) if latest_run.rmse_30_day is not none else '-' }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_30_day) if latest_run.r2_30_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.mae_baseline_30_day) if latest_run.mae_baseline_30_day is not none else '-' }}</td>
+                <td>{{ "{:.2f}".format(latest_run.rmse_baseline_30_day) if latest_run.rmse_baseline_30_day is not none else '-' }}</td>
+                <td>{{ "{:.3f}".format(latest_run.r2_baseline_30_day) if latest_run.r2_baseline_30_day is not none else '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="alert alert-info py-2 px-3 small mb-0">
+          <strong>R&sup2; Interpretation:</strong> {{ r2_explanation }}
+        </div>
+      {% else %}
+        <div class="text-muted small py-4 text-center">No model runs recorded yet. Train the model on the left to generate forecasts and metrics.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 30-Day Building Forecast & Flat Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="aqua-card p-3 h-100" data-aqua-table data-page-size="10">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold text-primary mb-0">30-Day Building Forecast (Flats + Common Areas)</h3>
+        <input type="search" class="form-control form-control-sm" style="max-width: 170px;" placeholder="Filter..." data-table-search>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead><tr><th>Day</th><th>Date</th><th>Common Area (L)</th><th>Building Total (L)</th></tr></thead>
+          <tbody>
+            {% for bf in building_forecasts %}
+            <tr>
+              <td>Day {{ bf.horizon_day }}</td>
+              <td>{{ bf.forecast_date }}</td>
+              <td>{{ "{:,.1f}".format(bf.common_area_litres) }}</td>
+              <td class="fw-semibold">{{ "{:,.1f}".format(bf.predicted_litres) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No forecasts generated yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="aqua-card p-3 h-100" data-aqua-table data-page-size="10">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold text-primary mb-0">Per-Flat Forecast Summary (7-Day &amp; 30-Day)</h3>
+        <input type="search" class="form-control form-control-sm" style="max-width: 170px;" placeholder="Filter..." data-table-search>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead><tr><th>Flat</th><th>Occ</th><th>Next 7 Days (L)</th><th>Next 30 Days (L)</th><th>Method</th></tr></thead>
+          <tbody>
+            {% for fs in flat_forecasts_summary %}
+            <tr>
+              <td class="fw-semibold">{{ fs.flat }}</td>
+              <td>{{ fs.occupants }}</td>
+              <td>{{ "{:,.1f}".format(fs.next_7) }}</td>
+              <td>{{ "{:,.1f}".format(fs.next_30) }}</td>
+              <td>
+                {% if fs.is_estimate %}
+                  <span class="badge bg-secondary">{{ fs.method_note }}</span>
+                {% else %}
+                  <span class="badge bg-primary bg-opacity-10 text-primary">{{ fs.method_note }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No flat forecasts available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+    </div>
+  </div>
+</div>
+
+<!-- Saved Model Run History -->
+<div class="aqua-card p-3">
+  <h3 class="h6 fw-bold text-primary mb-2">Saved Model Run History</h3>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr><th>Run At (UTC)</th><th>Mode</th><th>Train Range</th><th>Test Range</th><th>Next-Day MAE</th><th>Next-Day RMSE</th><th>Next-Day R&sup2;</th><th>Beats Baseline?</th></tr>
+      </thead>
+      <tbody>
+        {% for run in runs %}
+        <tr>
+          <td>{{ run.run_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ run.data_mode }}</td>
+          <td>{{ run.train_start_date }} .. {{ run.train_end_date }}</td>
+          <td>{{ run.test_start_date }} .. {{ run.test_end_date }}</td>
+          <td>{{ "{:.2f}".format(run.mae_next_day) }}</td>
+          <td>{{ "{:.2f}".format(run.rmse_next_day) }}</td>
+          <td>{{ "{:.3f}".format(run.r2_next_day) }}</td>
+          <td>{{ 'Yes' if run.beats_baseline else 'No' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-3">No runs recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

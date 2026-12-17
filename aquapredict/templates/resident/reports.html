@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}My Flat Reports — AquaPredict{% endblock %}
+{% block page_heading %}Reports &amp; Export — Flat {{ flat.label }}{% endblock %}
+
+{% block content %}
+<div class="aqua-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Report Type</label>
+      <select name="report_type" class="form-select form-select-sm">
+        <option value="consumption" {{ 'selected' if report_type == 'consumption' else '' }}>Daily / Weekly / Monthly</option>
+        <option value="comparison" {{ 'selected' if report_type == 'comparison' else '' }}>My Flat vs Anonymous Block Avg</option>
+        <option value="accuracy" {{ 'selected' if report_type == 'accuracy' else '' }}>Actual vs Predicted</option>
+        <option value="alerts_tank" {{ 'selected' if report_type == 'alerts_tank' else '' }}>My Alert History</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-3 d-flex gap-1">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('resident.export_report', report_type=report_type, start_date=start_date, end_date=end_date, format='csv') }}">CSV</a>
+      <a class="btn btn-outline-danger btn-sm" href="{{ url_for('resident.export_report', report_type=report_type, start_date=start_date, end_date=end_date, format='pdf') }}">PDF</a>
+    </div>
+  </form>
+</div>
+
+{% if report_type == 'consumption' %}
+  <div class="aqua-card p-3" data-aqua-table data-page-size="12">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h3 class="h6 fw-bold text-primary mb-0">Daily Consumption — Flat {{ flat.label }}</h3>
+      <input type="search" class="form-control form-control-sm" style="max-width: 200px;" placeholder="Filter..." data-table-search>
+    </div>
+    <table class="table table-sm mb-2">
+      <thead><tr><th>Date</th><th>Consumption (L)</th><th>Completeness</th><th>Data Tag</th></tr></thead>
+      <tbody>
+        {% for d in report_data.daily %}
+        <tr><td>{{ d.date }}</td><td>{{ "{:,.1f}".format(d.flat_litres) }}</td><td>{{ d.completeness_pct }}%</td><td>{{ d.data_tag }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted py-3">No readings in this range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+  </div>
+{% elif report_type == 'comparison' %}
+  <div class="aqua-card p-3">
+    <h3 class="h6 fw-bold text-primary mb-2">Flat {{ flat.label }} vs Anonymous Block Average</h3>
+    <table class="table table-sm mb-3">
+      <thead><tr><th>Flat</th><th>Occupants</th><th>Days</th><th>Total (L)</th><th>Avg/Day (L)</th><th>L/Occupant</th></tr></thead>
+      <tbody>
+        {% for r in report_data.flat_rows %}
+        <tr><td>{{ r.flat }}</td><td>{{ r.occupants }}</td><td>{{ r.recorded_days }}</td><td>{{ r.total_litres }}</td><td>{{ r.avg_daily_litres }}</td><td>{{ r.litres_per_occupant }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Anonymous Benchmark</th><th>Flats in Block</th><th>Avg Daily / Flat (L)</th></tr></thead>
+      <tbody>
+        {% for b in report_data.block_rows %}
+        <tr><td>{{ b.block }}</td><td>{{ b.flats }}</td><td>{{ b.avg_daily_per_flat }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif report_type == 'accuracy' %}
+  <div class="aqua-card p-3">
+    <h3 class="h6 fw-bold text-primary mb-2">Actual vs Predicted — Flat {{ flat.label }}</h3>
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Date</th><th>Actual (L)</th><th>Predicted (L)</th><th>Error (L)</th><th>Method</th><th>Tag</th></tr></thead>
+      <tbody>
+        {% for r in report_data.rows %}
+        <tr><td>{{ r.date }}</td><td>{{ r.actual_litres }}</td><td>{{ r.predicted_litres if r.predicted_litres is not none else '-' }}</td><td>{{ r.error_litres if r.error_litres is not none else '-' }}</td><td>{{ r.method }}</td><td>{{ r.data_tag }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif report_type == 'alerts_tank' %}
+  <div class="aqua-card p-3">
+    <h3 class="h6 fw-bold text-primary mb-2">Alert History — Flat {{ flat.label }}</h3>
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Date</th><th>Actual</th><th>Predicted</th><th>Excess</th><th>Status</th><th>Tag</th></tr></thead>
+      <tbody>
+        {% for a in report_data.alerts %}
+        <tr><td>{{ a.date }}</td><td>{{ a.actual_litres }} L</td><td>{{ a.predicted_litres }} L</td><td>+{{ a.excess_litres }} L (+{{ a.excess_pct }}%)</td><td>{{ a.status }}</td><td>{{ a.data_tag }}</td></tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No alerts in this range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

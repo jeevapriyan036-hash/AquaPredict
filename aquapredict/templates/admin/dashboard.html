@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — AquaPredict{% endblock %}
+{% block page_heading %}Administrator Dashboard{% endblock %}
+
+{% block content %}
+<div class="water-wave-header mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Apartment Water Overview</h2>
+    <p class="mb-0 small opacity-75">
+      Building total = sum of flat readings + common areas (garden, cleaning, pool). Missing days are never filled as zero.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.readings') }}" class="btn btn-light btn-sm fw-semibold text-primary">
+      <i class="bi bi-plus-circle"></i> Enter Reading
+    </a>
+    <a href="{{ url_for('admin.forecasting') }}" class="btn btn-outline-light btn-sm fw-semibold">
+      <i class="bi bi-cpu"></i> Train &amp; Forecast
+    </a>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Today's Use ({{ summary.today }})</div>
+      {% if summary.has_today_reading %}
+        <div class="metric-value">{{ "{:,.1f}".format(summary.today_total) }} L</div>
+        <div class="metric-sub">{{ summary.today_flat_count }}/{{ summary.active_flat_count }} flats recorded</div>
+      {% else %}
+        <div class="metric-value fs-5 text-secondary mt-1">No reading yet</div>
+        <div class="metric-sub">0/{{ summary.active_flat_count }} flats recorded today</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-6 col-xl">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">This Month's Use</div>
+      <div class="metric-value">{{ "{:,.0f}".format(summary.month_total) }} L</div>
+      <div class="metric-sub">
+        Completeness: {{ summary.month_completeness.completeness_pct }}%
+        ({{ summary.month_completeness.recorded_count }}/{{ summary.month_completeness.expected_count }})
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Total Recorded Use</div>
+      <div class="metric-value">{{ "{:,.0f}".format(summary.total_recorded) }} L</div>
+      <div class="metric-sub">Overall completeness: {{ summary.overall_completeness.completeness_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Next 30 Days Forecast</div>
+      {% if summary.next_30_forecast is not none %}
+        <div class="metric-value">{{ "{:,.0f}".format(summary.next_30_forecast) }} L</div>
+        <div class="metric-sub">
+          Mode: {{ summary.latest_run.data_mode.replace('_', ' ') }}
+          {% if summary.latest_run.include_sample %}
+            <span class="badge badge-sample">Sample</span>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="metric-value fs-5 text-secondary mt-1">Not trained yet</div>
+        <div class="metric-sub"><a href="{{ url_for('admin.forecasting') }}">Run Linear Regression</a></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-6 col-xl">
+    <div class="aqua-card summary-card p-3 h-100">
+      <div class="metric-label">Available Tank Water</div>
+      <div class="metric-value">{{ "{:,.0f}".format(summary.tank_plan.current_level) }} L</div>
+      <div class="metric-sub">
+        {{ summary.tank_plan.estimated_days_of_supply }} days supply &middot;
+        Reserve {{ "{:,.0f}".format(summary.tank_plan.tank.min_reserve_litres) }} L
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Grid -->
+<div id="adminChartsContainer" data-endpoint="{{ url_for('api.admin_charts') }}">
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="aqua-card p-3 h-100">
+        <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-activity"></i> Daily Consumption Trend (Last 45 Days)</h3>
+        <div class="chart-container"><canvas id="dailyTrendChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="aqua-card p-3 h-100">
+        <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-bar-chart"></i> Monthly Consumption</h3>
+        <div class="chart-container"><canvas id="monthlyChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="aqua-card p-3 h-100">
+        <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-bezier2"></i> Actual vs Predicted &amp; 14-Day Forecast</h3>
+        <div class="chart-container"><canvas id="actualPredChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="aqua-card p-3 h-100">
+        <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-buildings"></i> Block Comparison (Last 30 Days)</h3>
+        <div class="chart-container"><canvas id="blockCompChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Open Alerts & Conservation Advisories -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="aqua-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold text-primary mb-0">
+          <i class="bi bi-exclamation-triangle-fill text-warning"></i> Open Unusual Consumption Alerts ({{ summary.open_alerts|length }})
+        </h3>
+        <a href="{{ url_for('admin.alerts') }}" class="btn btn-sm btn-outline-primary">Manage Alerts</a>
+      </div>
+      {% if summary.open_alerts %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Flat</th>
+                <th>Date</th>
+                <th>Actual</th>
+                <th>Predicted</th>
+                <th>Excess</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in summary.open_alerts[:8] %}
+              <tr>
+                <td class="fw-semibold">
+                  {{ a.flat.label }}
+                  {% if a.is_sample %}<span class="badge badge-sample">Sample</span>{% endif %}
+                </td>
+                <td>{{ a.alert_date }}</td>
+                <td>{{ "{:,.1f}".format(a.actual_litres) }} L</td>
+                <td>{{ "{:,.1f}".format(a.predicted_litres) }} L</td>
+                <td class="text-danger fw-semibold">+{{ "{:,.1f}".format(a.excess_litres) }} L (+{{ a.excess_pct }}%)</td>
+                <td>
+                  <span class="badge bg-{{ 'danger' if a.status == 'new' else 'warning text-dark' }}">
+                    <i class="bi bi-exclamation-circle"></i> {{ a.status|upper }}
+                  </span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-muted mt-2 mb-0">
+          Note: Alerts indicate unusual consumption that needs inspection (taps, toilets, pipelines) — not automated leak detection.
+        </p>
+      {% else %}
+        <div class="text-muted small py-3"><i class="bi bi-check-circle text-success"></i> No open unusual consumption alerts.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="aqua-card p-3 h-100">
+      <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-lightbulb"></i> Data-Driven Conservation Advisories</h3>
+      {% if tips %}
+        <div class="d-flex flex-column gap-2">
+          {% for tip in tips[:4] %}
+            <div class="border rounded p-2 bg-light">
+              <div class="fw-semibold small text-{{ 'danger' if tip.severity == 'danger' else ('warning' if tip.severity == 'warning' else 'primary') }}">
+                <i class="bi bi-info-circle-fill"></i> {{ tip.title }}
+              </div>
+              <div class="small">{{ tip.recommendation }}</div>
+              <div class="text-muted" style="font-size: 0.76rem;">Why: {{ tip.reason }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="small text-muted">No active advisories.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Flat Comparison Table -->
+<div class="aqua-card p-3" data-aqua-table data-page-size="10">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="h6 fw-bold text-primary mb-0">
+        <i class="bi bi-table"></i> Flat Comparison (Total Litres &amp; Litres per Occupant)
+      </h3>
+      <small class="text-muted">Window: {{ summary.comparison_window[0] }} to {{ summary.comparison_window[1] }}</small>
+    </div>
+    <input type="search" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Search flats..." data-table-search>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-2">
+      <thead>
+        <tr>
+          <th>Flat</th>
+          <th>Block</th>
+          <th>Occupants</th>
+          <th>Bedrooms</th>
+          <th>Days Recorded</th>
+          <th>Completeness</th>
+          <th>Total (L)</th>
+          <th>Avg / Day (L)</th>
+          <th>Total L / Occupant</th>
+          <th>L / Occupant / Day</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in summary.flat_comparisons %}
+        <tr>
+          <td class="fw-semibold">{{ f.label }}</td>
+          <td>{{ f.block_name }}</td>
+          <td>{{ f.occupants }}</td>
+          <td>{{ f.bedrooms }}</td>
+          <td>{{ f.days_recorded }}/30</td>
+          <td>{{ f.completeness_pct }}%</td>
+          <td>{{ "{:,.1f}".format(f.total_litres) }}</td>
+          <td>{{ "{:,.1f}".format(f.avg_daily_litres) if f.avg_daily_litres is not none else 'No data' }}</td>
+          <td>{{ "{:,.1f}".format(f.litres_per_occupant) if f.litres_per_occupant is not none else '-' }}</td>
+          <td>{{ "{:,.1f}".format(f.litres_per_occupant_day) if f.litres_per_occupant_day is not none else '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-center text-muted py-3">No flats configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center" data-table-pager></div>
+</div>
+{% endblock %}
